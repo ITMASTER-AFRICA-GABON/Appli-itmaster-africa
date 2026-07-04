@@ -1,0 +1,369 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ============================================
+// UTILISATEURS
+// ============================================
+model User {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  password   String
+  name       String
+  role       Role     @default(USER)
+  phone      String?
+  avatar     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  messages   Message[]
+  devis      Devis[]
+  commandes  Commande[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+// ============================================
+// MESSAGES DE CONTACT
+// ============================================
+model Message {
+  id                String            @id @default(cuid())
+  name              String
+  email             String
+  phone             String?
+  subject           String?
+  message           String
+  preferredContact  PreferredContact  @default(EMAIL)
+  status            MessageStatus     @default(PENDING)
+  isRead            Boolean           @default(false)
+  response          String?
+  userId            String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  user              User?             @relation(fields: [userId], references: [id])
+}
+
+enum PreferredContact {
+  EMAIL
+  WHATSAPP
+  PHONE
+}
+
+enum MessageStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+// ============================================
+// DEVIS
+// ============================================
+model Devis {
+  id                String       @id @default(cuid())
+  reference         String       @unique
+  clientName        String
+  clientEmail       String
+  clientPhone       String?
+  serviceType       ServiceType
+  description       String
+  budget            Float?
+  files             Json?
+  status            DevisStatus  @default(PENDING)
+  amount            Float?
+  notes             String?
+  userId            String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user              User?        @relation(fields: [userId], references: [id])
+  devisItems        DevisItem[]
+}
+
+enum ServiceType {
+  DEVELOPPEMENT_WEB
+  DEVELOPPEMENT_MOBILE
+  DEVELOPPEMENT_DESKTOP
+  E_COMMERCE
+  FORMATION
+  ACCOMPAGNEMENT_SCOLAIRE
+  AUTRE
+}
+
+enum DevisStatus {
+  PENDING
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  CONVERTED
+}
+
+model DevisItem {
+  id          String   @id @default(cuid())
+  description String
+  quantity    Int
+  unitPrice   Float
+  total       Float
+  devisId     String
+  createdAt   DateTime @default(now())
+
+  devis       Devis    @relation(fields: [devisId], references: [id], onDelete: Cascade)
+}
+
+// ============================================
+// SERVICES
+// ============================================
+model Service {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  description String
+  fullDescription String?
+  icon        String
+  price       Float?
+  category    Category @default(DEVELOPPEMENT)
+  isActive    Boolean  @default(true)
+  features    Json
+  image       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  formations  Formation?
+  accompagnementScolaire AccompagnementScolaire?
+}
+
+enum Category {
+  DEVELOPPEMENT
+  FORMATION
+  ACCOMPAGNEMENT_SCOLAIRE
+}
+
+// ============================================
+// FORMATIONS
+// ============================================
+model Formation {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  description     String
+  duration        String
+  price           Float
+  startDate       DateTime?
+  endDate         DateTime?
+  isActive        Boolean  @default(true)
+  prerequisites   Json
+  schedule        Json
+  image           String?
+  serviceId       String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  service         Service  @relation(fields: [serviceId], references: [id])
+  inscriptions    Inscription[]
+}
+
+// ============================================
+// ACCOMPAGNEMENT SCOLAIRE
+// ============================================
+model AccompagnementScolaire {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  description     String
+  subjects        Json
+  level           String
+  price           Float
+  schedule        Json
+  isActive        Boolean  @default(true)
+  serviceId       String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  service         Service  @relation(fields: [serviceId], references: [id])
+}
+
+// ============================================
+// INSCRIPTIONS FORMATIONS
+// ============================================
+model Inscription {
+  id              String            @id @default(cuid())
+  formationId     String
+  userEmail       String
+  userName        String
+  phone           String
+  status          InscriptionStatus @default(PENDING)
+  paymentStatus   PaymentStatus     @default(PENDING)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  formation       Formation         @relation(fields: [formationId], references: [id])
+}
+
+enum InscriptionStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+// ============================================
+// PRODUITS (BOUTIQUE)
+// ============================================
+model Produit {
+  id              String           @id @default(cuid())
+  name            String
+  slug            String           @unique
+  description     String
+  price           Float
+  comparePrice    Float?
+  category        ProduitCategory
+  images          Json
+  isActive        Boolean          @default(true)
+  isDigital       Boolean          @default(false)
+  downloadLink    String?
+  stock           Int              @default(0)
+  specifications  Json?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  commandes       LigneCommande[]
+}
+
+enum ProduitCategory {
+  FORMATION
+  CONSULTING
+  LOGICIEL
+  AUTRE
+}
+
+// ============================================
+// COMMANDES
+// ============================================
+model Commande {
+  id              String           @id @default(cuid())
+  reference       String           @unique
+  userId          String?
+  clientName      String
+  clientEmail     String
+  clientPhone     String?
+  shippingAddress String?
+  total           Float
+  status          CommandeStatus   @default(PENDING)
+  paymentStatus   PaymentStatus    @default(PENDING)
+  paymentMethod   PaymentMethod?
+  stripePaymentId String?
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user            User?            @relation(fields: [userId], references: [id])
+  lignes          LigneCommande[]
+}
+
+enum CommandeStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  STRIPE
+  PAYPAL
+  WAVE
+  ORANGE_MONEY
+}
+
+// ============================================
+// LIGNES DE COMMANDE
+// ============================================
+model LigneCommande {
+  id          String   @id @default(cuid())
+  quantite    Int
+  prixUnitaire Float
+  total       Float
+  produitId   String
+  commandeId  String
+  createdAt   DateTime @default(now())
+
+  produit     Produit  @relation(fields: [produitId], references: [id])
+  commande    Commande @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+}
+
+// ============================================
+// TÉMOIGNAGES
+// ============================================
+model Testimonial {
+  id          String   @id @default(cuid())
+  clientName  String
+  clientRole  String?
+  clientAvatar String?
+  content     String
+  rating      Int      @default(5)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ============================================
+// PROJETS/RÉALISATIONS
+// ============================================
+model Projet {
+  id          String         @id @default(cuid())
+  title       String
+  slug        String         @unique
+  description String
+  fullContent String?
+  category    ProjetCategory
+  technologies Json
+  image       String
+  images      Json
+  url         String?
+  isFeatured  Boolean        @default(false)
+  clientName  String?
+  completionDate DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+enum ProjetCategory {
+  WEB
+  MOBILE
+  DESKTOP
+  E_COMMERCE
+  AUTRE
+}
+
+// ============================================
+// ÉQUIPE
+// ============================================
+model TeamMember {
+  id          String   @id @default(cuid())
+  name        String
+  role        String
+  bio         String?
+  photo       String
+  email       String?
+  phone       String?
+  linkedin    String?
+  twitter     String?
+  instagram   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
